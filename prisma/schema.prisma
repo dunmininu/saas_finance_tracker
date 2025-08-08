@@ -1,0 +1,182 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Multi-tenant support
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  users         User[]
+  accounts      Account[]
+  transactions  Transaction[]
+  budgets       Budget[]
+  snapshots     Snapshot[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  tenantId     String
+  email        String
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         String    @default("user") // admin, user, viewer
+  isActive     Boolean   @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  accounts     Account[]
+  transactions Transaction[]
+  budgets      Budget[]
+
+  // Indexes
+  @@unique([email, tenantId])
+  @@index([tenantId])
+  @@index([email])
+
+  @@map("users")
+}
+
+model Account {
+  id       String   @id @default(cuid())
+  tenantId String
+  userId   String
+  name     String
+  type     String   // checking, savings, credit, investment, other
+  balance  Decimal  @default(0)
+  currency String   @default("USD")
+  isActive Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  snapshots    Snapshot[]
+
+  // Indexes
+  @@index([tenantId])
+  @@index([userId])
+  @@unique([name, tenantId])
+
+  @@map("accounts")
+}
+
+model Transaction {
+  id              String    @id @default(cuid())
+  tenantId        String
+  accountId       String
+  userId          String
+  description     String
+  amount          Decimal
+  type            String    // income, expense
+  category        String
+  transactionDate DateTime
+  status          String    @default("completed") // pending, completed, cancelled
+  metadata        Json?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Indexes
+  @@index([tenantId])
+  @@index([accountId])
+  @@index([userId])
+  @@index([transactionDate])
+  @@index([type])
+  @@index([category])
+  @@index([status])
+
+  @@map("transactions")
+}
+
+model Budget {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  name      String
+  amount    Decimal
+  period    String   // monthly, quarterly, yearly
+  startDate DateTime
+  endDate   DateTime
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  budgetCategories BudgetCategory[]
+
+  // Indexes
+  @@index([tenantId])
+  @@index([userId])
+  @@index([startDate])
+  @@index([endDate])
+  @@unique([name, tenantId])
+
+  @@map("budgets")
+}
+
+model BudgetCategory {
+  id       String   @id @default(cuid())
+  budgetId String
+  category String
+  amount   Decimal
+  spent    Decimal  @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  budget Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  // Indexes
+  @@index([budgetId])
+  @@unique([budgetId, category])
+
+  @@map("budget_categories")
+}
+
+model Snapshot {
+  id            String   @id @default(cuid())
+  tenantId      String
+  accountId     String
+  balance       Decimal
+  snapshotDate  DateTime
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  // Relations
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  // Indexes
+  @@index([tenantId])
+  @@index([accountId])
+  @@index([snapshotDate])
+
+  @@map("snapshots")
+}

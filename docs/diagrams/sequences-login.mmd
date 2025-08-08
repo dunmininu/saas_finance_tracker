@@ -1,0 +1,19 @@
+sequenceDiagram
+  autonumber
+  participant U as Client
+  participant AC as AuthController
+  participant AS as AuthService
+  participant PR as Prisma
+  participant C as Crypto(bcrypt)
+  participant JJ as JWT Utils
+
+  U->>AC: POST /auth/login
+  AC->>AS: login(email, password)
+  AS->>PR: find user by email
+  PR-->>AS: user
+  AS->>C: compare(password, hash)
+  C-->>AS: valid?
+  AS->>JJ: generateTokenPair(user)
+  JJ-->>AS: tokens
+  AS-->>AC: AuthResponse
+  AC-->>U: 200 OK (tokens, profile)

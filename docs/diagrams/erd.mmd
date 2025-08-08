@@ -1,0 +1,90 @@
+erDiagram
+  TENANT ||--o{ USER : has
+  TENANT ||--o{ ACCOUNT : has
+  TENANT ||--o{ TRANSACTION : has
+  TENANT ||--o{ BUDGET : has
+  TENANT ||--o{ SNAPSHOT : has
+  BUDGET ||--o{ BUDGET_CATEGORY : has
+  USER ||--o{ ACCOUNT : owns
+  USER ||--o{ TRANSACTION : creates
+  USER ||--o{ BUDGET : owns
+  ACCOUNT ||--o{ TRANSACTION : posts
+
+  TENANT {
+    uuid id PK
+    string name
+    datetime createdAt
+    datetime updatedAt
+  }
+
+  USER {
+    uuid id PK
+    uuid tenantId FK
+    string email
+    string passwordHash
+    string role
+    datetime lastLogin
+    datetime createdAt
+    datetime updatedAt
+  }
+
+  ACCOUNT {
+    uuid id PK
+    uuid tenantId FK
+    uuid userId FK
+    string name
+    string type
+    decimal balance
+    string currency
+    boolean isActive
+    datetime createdAt
+    datetime updatedAt
+  }
+
+  TRANSACTION {
+    uuid id PK
+    uuid tenantId FK
+    uuid userId FK
+    uuid accountId FK
+    string description
+    decimal amount
+    string type
+    string category
+    datetime transactionDate
+    string status
+    json metadata
+    datetime createdAt
+    datetime updatedAt
+  }
+
+  BUDGET {
+    uuid id PK
+    uuid tenantId FK
+    uuid userId FK
+    string name
+    decimal amount
+    string period
+    datetime startDate
+    datetime endDate
+    boolean isActive
+    datetime createdAt
+    datetime updatedAt
+  }
+
+  BUDGET_CATEGORY {
+    uuid id PK
+    uuid tenantId FK
+    uuid userId FK
+    uuid budgetId FK
+    string category
+    decimal limit
+    datetime createdAt
+    datetime updatedAt
+  }
+
+  SNAPSHOT {
+    uuid id PK
+    uuid tenantId FK
+    datetime takenAt
+    json data
+  }

@@ -1,0 +1,26 @@
+flowchart TD
+  A[Client Apps<br/>Web / Mobile / Postman] -->|"HTTPS/JSON"| B[Express API]
+  subgraph API_Layer
+    B --> C[Routes]
+    C --> D[Controllers]
+    D --> E[Middlewares<br/>Auth (JWT)<br/>Rate Limit<br/>CORS<br/>Helmet<br/>Request Logger]
+    D --> F[Services]
+    F --> G[Finance Services<br/>Calculator<br/>Aggregator<br/>Validator]
+    F --> H[Auth Service]
+    F --> I[Data Access (Prisma)]
+  end
+
+  I --> J[(PostgreSQL)]
+  I -. "pooled" .-> K[PgBouncer]
+  D --> L[Zod Validation]
+  D --> M[Swagger UI / OpenAPI]
+  D --> N[Pino Logger]
+  D --> O[Redis (Cache / Sessions)]
+
+  subgraph CI_CD
+    P[GitHub Actions] --> Q[Tests & Lint]
+    Q --> R[Docker Build]
+    R --> S[Container Registry]
+  end
+
+  S -->|Deploy| B

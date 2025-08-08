@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant U as Client
+  participant A as AuthController
+  participant S as AuthService
+  participant P as Prisma
+  participant J as JWT Utils
+
+  U->>A: POST /auth/register
+  A->>S: register(payload)
+  S->>P: tx(create Tenant, create User)
+  P-->>S: user + tenant
+  S->>J: generateTokenPair(user)
+  J-->>S: access + refresh
+  S-->>A: AuthResponse
+  A-->>U: 201 Created (tokens, profile)

@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant C2 as Client
+  participant R as ReportController
+  participant A as FinanceAggregator
+  participant P3 as Prisma
+  participant FC as FinanceCalculator
+
+  C2->>R: GET /api/v1/reports/summary
+  R->>A: aggregateTenantData(tenantId, filters)
+  A->>P3: fetch accounts, transactions, budgets
+  P3-->>A: datasets
+  A->>FC: compute KPIs
+  FC-->>A: metrics
+  A-->>R: summary
+  R-->>C2: 200 OK (KPIs)

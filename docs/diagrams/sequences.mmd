@@ -1,0 +1,75 @@
+%% 1) Registration
+sequenceDiagram
+  autonumber
+  participant U as Client
+  participant A as AuthController
+  participant S as AuthService
+  participant P as Prisma
+  participant J as JWT Utils
+
+  U->>A: POST /auth/register
+  A->>S: register(payload)
+  S->>P: transaction(create Tenant, create User)
+  P-->>S: user + tenant
+  S->>J: generateTokenPair(user)
+  J-->>S: access + refresh
+  S-->>A: AuthResponse
+  A-->>U: 201 Created (tokens, profile)
+
+%% 2) Login
+sequenceDiagram
+  autonumber
+  participant U as Client
+  participant AC as AuthController
+  participant AS as AuthService
+  participant PR as Prisma
+  participant C as Crypto (bcrypt)
+  participant JJ as JWT Utils
+
+  U->>AC: POST /auth/login
+  AC->>AS: login(email, password)
+  AS->>PR: find user by email
+  PR-->>AS: user
+  AS->>C: compare(password, hash)
+  C-->>AS: valid?
+  AS->>JJ: generateTokenPair(user)
+  JJ-->>AS: tokens
+  AS-->>AC: AuthResponse
+  AC-->>U: 200 OK (tokens, profile)
+
+%% 3) Create Transaction
+sequenceDiagram
+  autonumber
+  participant C1 as Client
+  participant T as TransactionController
+  participant V as Zod Validator
+  participant P2 as Prisma
+  participant B as Balance Helper
+
+  C1->>T: POST /api/v1/transactions
+  T->>V: validate body
+  V-->>T: valid
+  T->>P2: create Transaction (tenantId, userId)
+  P2-->>T: transaction
+  T->>B: updateAccountBalance(accountId, amount, type)
+  B->>P2: update Account.balance
+  P2-->>B: updated account
+  T-->>C1: 201 Created (transaction)
+
+%% 4) Reports Summary
+sequenceDiagram
+  autonumber
+  participant C2 as Client
+  participant R as ReportController
+  participant A as FinanceAggregator
+  participant P3 as Prisma
+  participant FC as FinanceCalculator
+
+  C2->>R: GET /api/v1/reports/summary
+  R->>A: aggregateTenantData(tenantId, filters)
+  A->>P3: fetch accounts, transactions, budgets
+  P3-->>A: datasets
+  A->>FC: compute KPIs
+  FC-->>A: metrics
+  A-->>R: summary
+  R-->>C2: 200 OK (KPIs)
