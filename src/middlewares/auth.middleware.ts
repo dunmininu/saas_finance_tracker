@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken } from '@/utils/jwt.utils';
+import { config } from '@/config/environment';
 import { AuthenticationError, AuthorizationError } from '@/middlewares/error.middleware';
 import { ROLE_PERMISSIONS, Permission } from '@/types/auth.types';
 
@@ -20,13 +21,20 @@ declare global {
 // Authentication middleware
 export const authenticate = async (req: Request, res: Response, next: NextFunction) => {
   try {
+    let token: string | undefined;
     const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    }
+    // Cookie-auth fallback
+    if (!token && config.COOKIE_AUTH_ENABLED) {
+      const cookieName = config.ACCESS_TOKEN_COOKIE_NAME;
+      token = req.cookies?.[cookieName];
+    }
+    if (!token) {
       throw new AuthenticationError('Access token required');
     }
 
-    const token = authHeader.substring(7); // Remove 'Bearer ' prefix
     const payload = verifyAccessToken(token);
 
     // Add user context to request

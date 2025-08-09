@@ -53,6 +53,36 @@ export const getSummaryReport = asyncHandler(async (req: Request, res: Response)
 
   const queryParams = reportQuerySchema.parse(req.query);
   
+  // If filters supplied, generate comprehensive with filters then derive a summary-like payload
+  if (queryParams.startDate || queryParams.endDate || queryParams.accountIds || queryParams.categories || queryParams.transactionTypes) {
+    const filters = {
+      startDate: queryParams.startDate ? new Date(queryParams.startDate) : undefined,
+      endDate: queryParams.endDate ? new Date(queryParams.endDate) : undefined,
+      accountIds: queryParams.accountIds,
+      categories: queryParams.categories,
+      transactionTypes: queryParams.transactionTypes,
+    } as const;
+
+    const data = await FinanceAggregator.aggregateTenantData(req.user.tenantId, filters);
+
+    const totalBalance = Array.from(data.accountBalances.values()).reduce((sum, balance) => sum + balance, 0);
+    const lastMonth = data.monthlyTrends[data.monthlyTrends.length - 1];
+
+    const response = {
+      totalBalance,
+      monthlyIncome: lastMonth?.income ?? 0,
+      monthlyExpenses: lastMonth?.expenses ?? 0,
+      monthlyNet: lastMonth ? lastMonth.income - lastMonth.expenses : 0,
+      topCategories: data.metrics.topExpenseCategories.slice(0, 3).map(c => ({ category: c.category, amount: c.amount })),
+      budgetStatus: data.budgetAnalyses.slice(0, 5).map(b => ({ name: b.budgetName, status: b.status, utilization: b.utilizationPercentage })),
+    };
+
+    return res.status(200).json({
+      message: 'Summary report retrieved successfully',
+      data: response,
+    });
+  }
+
   const report = await FinanceAggregator.generateSummaryReport(req.user.tenantId);
 
   logger.info('Summary report generated', {
@@ -60,7 +90,7 @@ export const getSummaryReport = asyncHandler(async (req: Request, res: Response)
     tenantId: req.user.tenantId,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Summary report retrieved successfully',
     data: report,
   });
@@ -131,7 +161,7 @@ export const getComprehensiveReport = asyncHandler(async (req: Request, res: Res
     tenantId: req.user.tenantId,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Comprehensive report retrieved successfully',
     data: report,
   });
@@ -183,7 +213,7 @@ export const getCashFlowAnalysis = asyncHandler(async (req: Request, res: Respon
     tenantId: req.user.tenantId,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Cash flow analysis retrieved successfully',
     data: data.cashFlow,
   });
@@ -235,7 +265,7 @@ export const getBudgetPerformance = asyncHandler(async (req: Request, res: Respo
     tenantId: req.user.tenantId,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Budget performance analysis retrieved successfully',
     data: {
       budgetAnalyses: data.budgetAnalyses,
@@ -334,7 +364,7 @@ export const getComparativeAnalysis = asyncHandler(async (req: Request, res: Res
     period2: { start: period2.start, end: period2.end },
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Comparative analysis retrieved successfully',
     data: analysis,
   });

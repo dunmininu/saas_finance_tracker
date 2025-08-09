@@ -41,7 +41,7 @@ export const requestLogger = (req: Request, res: Response, next: NextFunction) =
   });
 
   // Override res.end to log response
-  const originalEnd = res.end;
+  const originalEnd = res.end.bind(res);
   res.end = function(chunk?: any, encoding?: any) {
     const duration = Date.now() - req.startTime;
     
@@ -52,7 +52,7 @@ export const requestLogger = (req: Request, res: Response, next: NextFunction) =
       contentLength: res.get('Content-Length'),
     });
 
-    originalEnd.call(this, chunk, encoding);
+    return originalEnd(chunk as any, encoding as any) as unknown as Response;
   };
 
   next();

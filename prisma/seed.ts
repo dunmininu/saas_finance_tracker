@@ -14,7 +14,7 @@ async function main() {
     },
   });
 
-  console.log('✅ Created tenant:', tenant.name);
+  console.log(' Created tenant:', tenant.name);
 
   // Create admin user
   const adminPassword = await hashPassword('Admin123!');
@@ -30,7 +30,7 @@ async function main() {
     },
   });
 
-  console.log('✅ Created admin user:', adminUser.email);
+  console.log(' Created admin user:', adminUser.email);
 
   // Create regular user
   const userPassword = await hashPassword('User123!');
@@ -46,7 +46,7 @@ async function main() {
     },
   });
 
-  console.log('✅ Created regular user:', regularUser.email);
+  console.log(' Created regular user:', regularUser.email);
 
   // Create sample accounts
   const accounts = await Promise.all([
@@ -85,7 +85,7 @@ async function main() {
     }),
   ]);
 
-  console.log('✅ Created accounts:', accounts.map(a => a.name));
+  console.log(' Created accounts:', accounts.map(a => a.name));
 
   // Create sample transactions
   const transactions = await Promise.all([
@@ -197,7 +197,7 @@ async function main() {
     }),
   ]);
 
-  console.log('✅ Created transactions:', transactions.length);
+  console.log(' Created transactions:', transactions.length);
 
   // Create sample budgets
   const budgets = await Promise.all([
@@ -239,7 +239,7 @@ async function main() {
     }),
   ]);
 
-  console.log('✅ Created budgets:', budgets.map(b => b.name));
+  console.log(' Created budgets:', budgets.map(b => b.name));
 
   // Create budget categories
   const budgetCategories = await Promise.all([
@@ -261,7 +261,7 @@ async function main() {
     }),
   ]);
 
-  console.log('✅ Created budget categories:', budgetCategories.length);
+  console.log(' Created budget categories:', budgetCategories.length);
 
   // Create sample snapshots
   const snapshots = await Promise.all([
@@ -289,10 +289,10 @@ async function main() {
     }),
   ]);
 
-  console.log('✅ Created snapshots:', snapshots.length);
+  console.log(' Created snapshots:', snapshots.length);
 
-  console.log('🎉 Database seeding completed successfully!');
-  console.log('\n📋 Sample Data Summary:');
+  console.log('Database seeding completed successfully!');
+  console.log('\nSample Data Summary:');
   console.log(`- Tenant: ${tenant.name}`);
   console.log(`- Users: ${adminUser.email}, ${regularUser.email}`);
   console.log(`- Accounts: ${accounts.length}`);
@@ -300,14 +300,14 @@ async function main() {
   console.log(`- Budgets: ${budgets.length}`);
   console.log(`- Budget Categories: ${budgetCategories.length}`);
   console.log(`- Snapshots: ${snapshots.length}`);
-  console.log('\n🔑 Login Credentials:');
+  console.log('\nLogin Credentials:');
   console.log(`- Admin: admin@finance-tracker.com / Admin123!`);
   console.log(`- User: user@finance-tracker.com / User123!`);
 }
 
 main()
   .catch((e) => {
-    console.error('❌ Error during seeding:', e);
+    console.error(' Error during seeding:', e);
     process.exit(1);
   })
   .finally(async () => {

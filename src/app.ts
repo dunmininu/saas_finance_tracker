@@ -1,4 +1,5 @@
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -25,7 +26,8 @@ app.use(helmet({
     directives: {
       defaultSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
-      scriptSrc: ["'self'"],
+      // Allow inline scripts so Swagger UI can render properly
+      scriptSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", "data:", "https:"],
     },
   },
@@ -36,7 +38,7 @@ app.use(cors({
   origin: config.CORS_ORIGIN,
   credentials: config.CORS_CREDENTIALS,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', config.CSRF_HEADER_NAME],
 }));
 
 // Rate limiting
@@ -54,6 +56,7 @@ app.use(limiter);
 // Body parsing middleware
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(cookieParser());
 
 // Request logging
 app.use(morgan('combined', {
@@ -88,7 +91,8 @@ const swaggerOptions = {
       },
     },
   },
-  apis: ['./src/routes/*.ts', './src/models/*.ts'],
+  // Include routes and controllers so @swagger JSDoc in controllers are picked up
+  apis: ['./src/routes/*.ts', './src/controllers/*.ts', './src/models/*.ts'],
 };
 
 const swaggerSpec = swaggerJsdoc(swaggerOptions);

@@ -72,11 +72,14 @@ export const createBudget = asyncHandler(async (req: Request, res: Response) => 
   // Create budget
   const budget = await prisma.budget.create({
     data: {
-      ...validatedData,
-      tenantId: req.user.tenantId,
-      userId: req.user.userId,
+      name: validatedData.name,
+      amount: validatedData.amount,
+      period: validatedData.period,
+      isActive: validatedData.isActive ?? true,
       startDate: new Date(validatedData.startDate),
       endDate: new Date(validatedData.endDate),
+      tenant: { connect: { id: req.user.tenantId } },
+      user: { connect: { id: req.user.userId } },
     },
   });
 
@@ -88,9 +91,9 @@ export const createBudget = asyncHandler(async (req: Request, res: Response) => 
     period: budget.period,
   });
 
-  res.status(201).json({
+  return res.status(201).json({
     message: 'Budget created successfully',
-    data: budget,
+    data: { ...budget, amount: Number(budget.amount) },
   });
 });
 
@@ -158,7 +161,11 @@ export const getBudgets = asyncHandler(async (req: Request, res: Response) => {
   const totalPages = Math.ceil(total / limit);
 
   const response: PaginatedResponse<BudgetResponse> = {
-    data: budgets,
+    data: budgets.map(b => ({
+      ...b,
+      amount: Number(b.amount),
+      period: b.period as 'monthly' | 'quarterly' | 'yearly',
+    })),
     pagination: {
       page,
       limit,
@@ -169,7 +176,7 @@ export const getBudgets = asyncHandler(async (req: Request, res: Response) => {
     },
   };
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Budgets retrieved successfully',
     data: response,
   });
@@ -216,9 +223,9 @@ export const getBudget = asyncHandler(async (req: Request, res: Response) => {
     throw new NotFoundError('Budget');
   }
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Budget retrieved successfully',
-    data: budget,
+    data: { ...budget, amount: budget ? Number((budget as any).amount) : 0 },
   });
 });
 
@@ -307,9 +314,9 @@ export const updateBudget = asyncHandler(async (req: Request, res: Response) => 
     tenantId: req.user.tenantId,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Budget updated successfully',
-    data: updatedBudget,
+    data: { ...updatedBudget, amount: Number(updatedBudget.amount) },
   });
 });
 
@@ -366,7 +373,7 @@ export const deleteBudget = asyncHandler(async (req: Request, res: Response) => 
     tenantId: req.user.tenantId,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Budget deleted successfully',
   });
 });
@@ -427,7 +434,7 @@ export const getBudgetAnalysis = asyncHandler(async (req: Request, res: Response
   // Calculate budget analysis
   const analysis = FinanceCalculator.analyzeBudget(budget, transactions);
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Budget analysis retrieved successfully',
     data: analysis,
   });

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { config } from '@/config/environment';
 import { authenticate } from '@/middlewares/auth.middleware';
 import {
   register,
@@ -18,9 +19,18 @@ const router = Router();
  */
 
 // Public routes
-router.post('/register', register);
-router.post('/login', login);
-router.post('/refresh', refreshToken);
+// CSRF check middleware for cookie-auth mode
+const requireCsrfIfCookieAuth = (req: any, res: any, next: any) => {
+  if (config.COOKIE_AUTH_ENABLED) {
+    const csrf = req.header(config.CSRF_HEADER_NAME);
+    if (!csrf) return res.status(403).json({ error: 'Missing CSRF token' });
+  }
+  next();
+};
+
+router.post('/register', requireCsrfIfCookieAuth, register);
+router.post('/login', requireCsrfIfCookieAuth, login);
+router.post('/refresh', requireCsrfIfCookieAuth, refreshToken);
 
 // Protected routes
 router.post('/logout', authenticate, logout);

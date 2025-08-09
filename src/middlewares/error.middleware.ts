@@ -121,7 +121,7 @@ export const errorHandler = (
   }
 
   // Send error response
-  res.status(statusCode).json({
+  return res.status(statusCode).json({
     error: message,
     statusCode,
     ...(process.env.NODE_ENV === 'development' && {

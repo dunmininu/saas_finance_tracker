@@ -1,10 +1,39 @@
 import { Request, Response, NextFunction } from 'express';
+import { config } from '@/config/environment';
 import { AuthService } from '@/services/auth.service';
 import { registerSchema, loginSchema, refreshTokenSchema } from '@/types/auth.types';
 import { asyncHandler } from '@/middlewares/error.middleware';
 import { logger } from '@/utils/logger.utils';
 
 const authService = new AuthService();
+
+function isValidCookieDomain(domain: string | undefined): boolean {
+  if (!domain) return false;
+  const trimmed = domain.trim();
+  if (!trimmed) return false;
+  // Disallow localhost patterns, loopback, IPs, ports
+  if (trimmed === 'localhost' || trimmed.includes('localhost')) return false;
+  if (trimmed === '127.0.0.1' || trimmed === '::1') return false;
+  if (trimmed.includes(':')) return false; // contains a port or scheme
+  // Disallow pure IP v4
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(trimmed)) return false;
+  // Disallow IPv6 literals
+  if (/^[a-f0-9:]+$/i.test(trimmed)) return false;
+  // Require at least one dot to avoid bare hostnames
+  if (!trimmed.includes('.')) return false;
+  // Basic invalid char check (cookie lib validates too, we pre-filter)
+  if (/\s/.test(trimmed)) return false;
+  return true;
+}
+
+function buildCookieBaseOptions() {
+  return {
+    httpOnly: true,
+    secure: config.COOKIE_SECURE,
+    sameSite: config.COOKIE_SAMESITE as any,
+    path: '/',
+  } as any;
+}
 
 /**
  * @swagger
@@ -83,10 +112,24 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
     email: result.user.email,
   });
 
-  res.status(201).json({
-    message: 'User registered successfully',
-    data: result,
-  });
+  if (config.COOKIE_AUTH_ENABLED) {
+    const accessCookie = config.ACCESS_TOKEN_COOKIE_NAME;
+    const refreshCookie = config.REFRESH_TOKEN_COOKIE_NAME;
+    const baseOpts: any = buildCookieBaseOptions();
+    const withDomain = isValidCookieDomain(config.COOKIE_DOMAIN)
+      ? { ...baseOpts, domain: config.COOKIE_DOMAIN }
+      : baseOpts;
+    res
+      .cookie(accessCookie, result.tokens.accessToken, withDomain)
+      .cookie(refreshCookie, result.tokens.refreshToken, withDomain)
+      .status(201)
+      .json({
+        message: 'User registered successfully',
+        data: { user: result.user },
+      });
+    return;
+  }
+  res.status(201).json({ message: 'User registered successfully', data: result });
 });
 
 /**
@@ -136,10 +179,21 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     email: result.user.email,
   });
 
-  res.status(200).json({
-    message: 'Login successful',
-    data: result,
-  });
+  if (config.COOKIE_AUTH_ENABLED) {
+    const accessCookie = config.ACCESS_TOKEN_COOKIE_NAME;
+    const refreshCookie = config.REFRESH_TOKEN_COOKIE_NAME;
+    const baseOpts: any = buildCookieBaseOptions();
+    const withDomain = isValidCookieDomain(config.COOKIE_DOMAIN)
+      ? { ...baseOpts, domain: config.COOKIE_DOMAIN }
+      : baseOpts;
+    res
+      .cookie(accessCookie, result.tokens.accessToken, withDomain)
+      .cookie(refreshCookie, result.tokens.refreshToken, withDomain)
+      .status(200)
+      .json({ message: 'Login successful', data: { user: result.user } });
+    return;
+  }
+  res.status(200).json({ message: 'Login successful', data: result });
 });
 
 /**
@@ -181,10 +235,19 @@ export const refreshToken = asyncHandler(async (req: Request, res: Response) => 
     tokenType: 'refresh',
   });
 
-  res.status(200).json({
-    message: 'Token refreshed successfully',
-    data: result,
-  });
+  if (config.COOKIE_AUTH_ENABLED) {
+    const accessCookie = config.ACCESS_TOKEN_COOKIE_NAME;
+    const baseOpts: any = buildCookieBaseOptions();
+    const withDomain = isValidCookieDomain(config.COOKIE_DOMAIN)
+      ? { ...baseOpts, domain: config.COOKIE_DOMAIN }
+      : baseOpts;
+    res
+      .cookie(accessCookie, result.accessToken, withDomain)
+      .status(200)
+      .json({ message: 'Token refreshed successfully', data: {} });
+    return;
+  }
+  res.status(200).json({ message: 'Token refreshed successfully', data: result });
 });
 
 /**
@@ -203,9 +266,10 @@ export const refreshToken = asyncHandler(async (req: Request, res: Response) => 
  */
 export const logout = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user) {
-    return res.status(401).json({
+    res.status(401).json({
       error: 'Authentication required',
     });
+    return;
   }
 
   await authService.logout(req.user.userId);
@@ -214,9 +278,22 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
     userId: req.user.userId,
   });
 
-  return res.status(200).json({
-    message: 'Logout successful',
-  });
+  if (config.COOKIE_AUTH_ENABLED) {
+    const accessCookie = config.ACCESS_TOKEN_COOKIE_NAME;
+    const refreshCookie = config.REFRESH_TOKEN_COOKIE_NAME;
+    const clearBase: any = { path: '/' };
+    const clearOpts: any = isValidCookieDomain(config.COOKIE_DOMAIN)
+      ? { ...clearBase, domain: config.COOKIE_DOMAIN }
+      : clearBase;
+    res
+      .clearCookie(accessCookie, clearOpts)
+      .clearCookie(refreshCookie, clearOpts)
+      .status(200)
+      .json({ message: 'Logout successful' });
+    return;
+  }
+  res.status(200).json({ message: 'Logout successful' });
+  return;
 });
 
 /**

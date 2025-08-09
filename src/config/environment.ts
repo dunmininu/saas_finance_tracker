@@ -30,6 +30,13 @@ const envSchema = z.object({
   BCRYPT_SALT_ROUNDS: z.string().transform(Number).default('12'),
   RATE_LIMIT_WINDOW_MS: z.string().transform(Number).default('900000'),
   RATE_LIMIT_MAX_REQUESTS: z.string().transform(Number).default('100'),
+  COOKIE_AUTH_ENABLED: z.string().transform(val => val === 'true').default('true'),
+  ACCESS_TOKEN_COOKIE_NAME: z.string().default('access'),
+  REFRESH_TOKEN_COOKIE_NAME: z.string().default('refresh'),
+  COOKIE_DOMAIN: z.string().optional(),
+  COOKIE_SECURE: z.string().transform(val => val === 'true').default('true'),
+  COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  CSRF_HEADER_NAME: z.string().default('x-csrf-token'),
   
   // Logging
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),

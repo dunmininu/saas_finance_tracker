@@ -78,9 +78,15 @@ export const createTransaction = asyncHandler(async (req: Request, res: Response
   // Create transaction
   const transaction = await prisma.transaction.create({
     data: {
-      ...validatedData,
-      tenantId: req.user.tenantId,
-      userId: req.user.userId,
+      account: { connect: { id: validatedData.accountId } },
+      user: { connect: { id: req.user.userId } },
+      tenant: { connect: { id: req.user.tenantId } },
+      description: validatedData.description,
+      amount: validatedData.amount,
+      type: validatedData.type,
+      category: validatedData.category,
+      status: validatedData.status ?? 'completed',
+      metadata: validatedData.metadata,
       transactionDate: new Date(validatedData.transactionDate),
     },
   });
@@ -96,7 +102,7 @@ export const createTransaction = asyncHandler(async (req: Request, res: Response
     type: transaction.type,
   });
 
-  res.status(201).json({
+  return res.status(201).json({
     message: 'Transaction created successfully',
     data: transaction,
   });
@@ -189,9 +195,17 @@ export const getTransactions = asyncHandler(async (req: Request, res: Response) 
 
   const response: PaginatedResponse<TransactionResponse> = {
     data: transactions.map(t => ({
-      ...t,
+      id: t.id,
+      accountId: t.accountId,
+      description: t.description,
       amount: Number(t.amount),
       type: t.type as 'income' | 'expense',
+      category: t.category,
+      transactionDate: t.transactionDate,
+      status: t.status as 'pending' | 'completed' | 'cancelled',
+      metadata: (t.metadata ?? {}) as Record<string, any>,
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
     })),
     pagination: {
       page,
@@ -203,7 +217,7 @@ export const getTransactions = asyncHandler(async (req: Request, res: Response) 
     },
   };
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Transactions retrieved successfully',
     data: response,
   });
@@ -259,7 +273,7 @@ export const getTransaction = asyncHandler(async (req: Request, res: Response) =
     throw new NotFoundError('Transaction');
   }
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Transaction retrieved successfully',
     data: transaction,
   });
@@ -341,13 +355,25 @@ export const updateTransaction = asyncHandler(async (req: Request, res: Response
     },
   });
 
-  // Update account balance if amount or type changed
-  if (validatedData.amount || validatedData.type) {
-    await updateAccountBalance(
-      updatedTransaction.accountId,
-      updatedTransaction.amount,
-      updatedTransaction.type
-    );
+  // Update account balances if any of accountId, amount or type changed
+  const originalAccountId = existingTransaction.accountId;
+  const originalAmount = Number(existingTransaction.amount);
+  const originalType = existingTransaction.type as 'income' | 'expense';
+
+  const newAccountId = updatedTransaction.accountId;
+  const newAmount = Number(updatedTransaction.amount);
+  const newType = updatedTransaction.type as 'income' | 'expense';
+
+  const accountChanged = newAccountId !== originalAccountId;
+  const amountChanged = newAmount !== originalAmount;
+  const typeChanged = newType !== originalType;
+
+  if (accountChanged || amountChanged || typeChanged) {
+    // Reverse the original impact
+    await updateAccountBalance(originalAccountId, -originalAmount, originalType);
+
+    // Apply the new impact
+    await updateAccountBalance(newAccountId, newAmount, newType);
   }
 
   logger.info('Transaction updated', {
@@ -356,7 +382,7 @@ export const updateTransaction = asyncHandler(async (req: Request, res: Response
     tenantId: req.user.tenantId,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Transaction updated successfully',
     data: updatedTransaction,
   });
@@ -410,7 +436,7 @@ export const deleteTransaction = asyncHandler(async (req: Request, res: Response
   });
 
   // Update account balance
-  await updateAccountBalance(transaction.accountId, -transaction.amount, transaction.type);
+  await updateAccountBalance(transaction.accountId, -Number(transaction.amount), transaction.type as 'income' | 'expense');
 
   logger.info('Transaction deleted', {
     transactionId: id,
@@ -418,7 +444,7 @@ export const deleteTransaction = asyncHandler(async (req: Request, res: Response
     tenantId: req.user.tenantId,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     message: 'Transaction deleted successfully',
   });
 });
